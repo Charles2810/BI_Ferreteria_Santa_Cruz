@@ -1,0 +1,83 @@
+// ============================================================
+//  Ferretería Comercial Santa Cruz - Modelo Estrella
+// ============================================================
+
+Table DIM_CLIENTE {
+  ID_Cliente int [pk, increment]
+  Nombre varchar(100) [not null, note: 'Nombre completo o razón social del cliente']
+  Tipo_Cliente varchar(20) [not null, default: 'Personal', note: 'Personal | Empresa']
+  Telefono varchar(20) [note: 'Número de contacto del cliente']
+  Ciudad varchar(60) [not null, default: 'Santa Cruz de la Sierra']
+  Zona varchar(60) [note: 'Zona o barrio del cliente']
+  Fecha_Registro date [not null, note: 'Fecha en que el cliente fue registrado']
+
+  Note: 'Dimensión de clientes — datos generales e identificación'
+}
+
+Table DIM_CONTRATO {
+  ID_Contrato int [pk, increment]
+  Tipo_Contrato varchar(30) [not null, note: 'Mensual | Anual | Dos años']
+  Facturacion_Digital tinyint(1) [not null, default: 0, note: 'Facturación digital: 1 = Sí | 0 = No']
+  Metodo_Pago varchar(50) [not null, note: 'Efectivo | Transferencia | Tarjeta | Cheque']
+  Credito_Habilitado tinyint(1) [not null, default: 0, note: 'Cliente con crédito habilitado: 1 = Sí | 0 = No']
+  Limite_Credito_Bs decimal(10,2) [not null, default: 0.00, note: 'Límite de crédito en bolivianos']
+
+  Note: 'Dimensión de condiciones contractuales y métodos de pago'
+}
+
+Table DIM_PRODUCTO {
+  ID_Producto int [pk, increment]
+  Codigo_Producto varchar(30) [unique, not null, note: 'Código interno del producto (SKU)']
+  Nombre_Producto varchar(150) [not null, note: 'Nombre descriptivo del producto']
+  Categoria varchar(60) [not null, note: 'Ej: Herramientas | Plomería | Electricidad | Pintura | Construcción | Ferretería General']
+  Subcategoria varchar(60) [note: 'Ej: Herramientas manuales | Herramientas eléctricas | Tornillería']
+  Marca varchar(60) [note: 'Marca comercial del producto']
+  Unidad_Medida varchar(20) [not null, note: 'Unidad: pieza | metro | kg | litro | caja | rollo | bolsa']
+  Precio_Costo_Bs decimal(10,2) [not null, default: 0.00, note: 'Precio de compra al proveedor en Bs.']
+  Precio_Venta_Bs decimal(10,2) [not null, default: 0.00, note: 'Precio de venta al público en Bs.']
+  Stock_Actual int [not null, default: 0, note: 'Unidades disponibles en almacén']
+  Stock_Minimo int [not null, default: 5, note: 'Punto de reorden — unidades mínimas antes de reponer']
+  Proveedor_Principal varchar(100) [note: 'Nombre del proveedor principal de este producto']
+  Activo tinyint(1) [not null, default: 1, note: 'Producto activo en catálogo: 1 = Sí | 0 = No (dado de baja)']
+
+  Note: 'Dimensión de productos — catálogo completo de la ferretería con precios y stock'
+}
+
+Table DIM_TIEMPO {
+  ID_Tiempo int [pk, increment]
+  Fecha date [not null, note: 'Primer día del mes. Ej: 2025-05-01']
+  Anio int [not null, note: 'Año. Ej: 2025']
+  Mes int [not null, note: 'Mes numérico: 1–12']
+  Trimestre int [not null, note: 'Trimestre: 1 | 2 | 3 | 4']
+  Semestre int [not null, note: 'Semestre: 1 | 2']
+  Nombre_Mes varchar(12) [not null, note: 'Ej: Enero, Febrero...']
+  Temporada varchar(20) [note: 'Alta | Media | Baja — según actividad del sector construcción']
+
+  Note: 'Dimensión temporal — granularidad mensual'
+}
+
+Table FACT_FACTURACION {
+  ID_Factura int [pk, increment]
+  ID_Cliente int [not null, note: 'FK → DIM_CLIENTE']
+  ID_Contrato int [not null, note: 'FK → DIM_CONTRATO']
+  ID_Producto int [not null, note: 'FK → DIM_PRODUCTO']
+  ID_Tiempo int [not null, note: 'FK → DIM_TIEMPO']
+  Cantidad_Vendida int [not null, default: 1, note: 'Unidades vendidas en el período']
+  Cargo_Mensual_Bs decimal(10,2) [not null, default: 0.00, note: 'Ingreso mensual generado por este registro en Bs.']
+  Cargo_Total_Bs decimal(10,2) [not null, default: 0.00, note: 'Acumulado histórico total del cliente en Bs.']
+  Descuento_Bs decimal(10,2) [not null, default: 0.00, note: 'Descuento aplicado en Bs.']
+  Costo_Total_Bs decimal(10,2) [not null, default: 0.00, note: 'Costo de la mercancía vendida en Bs.']
+  Margen_Bs decimal(10,2) [not null, default: 0.00, note: 'Margen bruto = Cargo_Mensual_Bs - Costo_Total_Bs']
+  Cliente_Abandono tinyint(1) [not null, default: 0, note: 'Indicador de abandono: 1 = abandonó | 0 = activo']
+
+  Note: 'Tabla de hechos central — registra cada evento de venta mensual por cliente y producto'
+}
+
+// ============================================================
+//  RELACIONES (Cardinalidad 1 a Muchos)
+// ============================================================
+
+Ref: DIM_CLIENTE.ID_Cliente < FACT_FACTURACION.ID_Cliente
+Ref: DIM_CONTRATO.ID_Contrato < FACT_FACTURACION.ID_Contrato
+Ref: DIM_PRODUCTO.ID_Producto < FACT_FACTURACION.ID_Producto
+Ref: DIM_TIEMPO.ID_Tiempo < FACT_FACTURACION.ID_Tiempo
